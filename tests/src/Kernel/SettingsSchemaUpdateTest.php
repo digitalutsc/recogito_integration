@@ -97,6 +97,48 @@ class SettingsSchemaUpdateTest extends KernelTestBase {
   }
 
   /**
+   * Settings that earlier versions stored and nothing reads are removed.
+   */
+  public function testLegacySettingsRemoved(): void {
+    $name = 'recogito_integration.settings';
+    // As on a production site that used the 1.x settings form.
+    $this->config($name)->setData([
+      'recogito_integration' => [
+        'custom_annotations' => TRUE,
+        'background_color' => '#ffffff',
+        'underline_stroke' => 3.0,
+        'initialsetup' => TRUE,
+        'custom_dom' => 0,
+        'attach_attribute_name' => '',
+        'content-type-to-annotated' => NULL,
+        'default_term' => 'Footnote',
+        'fields_to_annotate' => NULL,
+        'text_colour' => '#000000',
+        'background' => '#ffffff',
+        'underline_thickness' => '3.0',
+        'underline_colour' => '#5177c2',
+      ],
+    ])->save(TRUE);
+    $typed = \Drupal::service('config.typed');
+    $this->assertIsArray($this->checkConfigSchema($typed, $name, $this->config($name)->getRawData()));
+
+    \Drupal::moduleHandler()->loadInclude('recogito_integration', 'php', 'recogito_integration.post_update');
+    recogito_integration_post_update_remove_legacy_settings();
+
+    $this->assertTrue($this->checkConfigSchema($typed, $name, $this->config($name)->getRawData()));
+    $this->assertSame([
+      'custom_annotations' => TRUE,
+      'background_color' => '#ffffff',
+      'underline_stroke' => 3.0,
+    ], $this->config($name)->getRawData()['recogito_integration']);
+
+    // Nothing to do on a site that never saved the settings.
+    $this->config($name)->delete();
+    recogito_integration_post_update_remove_legacy_settings();
+    $this->assertTrue($this->config($name)->isNew());
+  }
+
+  /**
    * The update does nothing on a site that never saved the settings.
    */
   public function testNoSettings(): void {

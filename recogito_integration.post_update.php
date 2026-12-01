@@ -17,3 +17,31 @@ function recogito_integration_post_update_settings_schema_types() {
     $config->save();
   }
 }
+
+/**
+ * Remove settings that earlier versions stored and nothing reads any more.
+ */
+function recogito_integration_post_update_remove_legacy_settings() {
+  // The 1.x settings form stored these; the module no longer uses them, and
+  // the config schema doesn't describe them.
+  $legacy = [
+    'attach_attribute_name',
+    'background',
+    'content-type-to-annotated',
+    'custom_dom',
+    'default_term',
+    'fields_to_annotate',
+    'initialsetup',
+    'text_colour',
+    'underline_colour',
+    'underline_thickness',
+  ];
+  $config = \Drupal::configFactory()->getEditable('recogito_integration.settings');
+  if ($config->isNew()) {
+    return;
+  }
+  foreach ($legacy as $key) {
+    $config->clear("recogito_integration.$key");
+  }
+  $config->save();
+}
