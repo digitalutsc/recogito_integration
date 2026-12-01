@@ -187,6 +187,15 @@ class AnnotationStorage extends ControllerBase {
     if (!$nid || !is_numeric($nid)) {
       return new JsonResponse('Unable to retrieve annotations as no valid ID was passed.', 500);
     }
+    $node = $this->entityTypeManager->getStorage('node')->load($nid);
+    if (!$node) {
+      return new JsonResponse('Unable to retrieve annotations as the node was not found.', 404);
+    }
+    // Annotations quote the node's text: only show them to users who can see
+    // the node.
+    if (!$node->access('view', $user)) {
+      return new JsonResponse('Insufficient permissions - User cannot view this node.', 403);
+    }
     $annotations = self::getAnnotationForNode($nid);
     if (!$annotations) {
       return new JsonResponse(json_encode([]), 200);
@@ -288,6 +297,13 @@ class AnnotationStorage extends ControllerBase {
     $nid = $body['nodeId'];
     if (!$nid || !is_numeric($nid)) {
       return new JsonResponse('Unable to create annotation due to no valid node ID being passed.', 500);
+    }
+    $node = $this->entityTypeManager->getStorage('node')->load($nid);
+    if (!$node) {
+      return new JsonResponse('Unable to create annotation as the node was not found.', 404);
+    }
+    if (!$node->access('view', $user)) {
+      return new JsonResponse('Insufficient permissions - User cannot view this node.', 403);
     }
     self::createAnnotationNode($body, $nid);
     return new JsonResponse('Annotation created successfully.', 200);
