@@ -57,6 +57,7 @@ function recogito_integration_page_attachments(array &$attachments) {
     ];
     $vocab = $config->get('recogito_integration.vocabulary_name');
     $termList = [];
+    $termStyleList = [];
     if ($vocab) {
       $field_definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('taxonomy_term', $vocab);
       $style_field = '';
