@@ -284,6 +284,12 @@ class AnnotationStorage extends ControllerBase {
     if (!$user->hasPermission('recogito create annotations')) {
       return new JsonResponse('Insufficient permissions - User cannot create annotations.', 403);
     }
+    // A cross-site form can post a body that parses as JSON (enctype
+    // text/plain) with the user's session, but it cannot send a JSON content
+    // type without a CORS preflight.
+    if ($request->getContentTypeFormat() !== 'json') {
+      return new JsonResponse('Unable to create annotation as the request is not JSON.', 415);
+    }
     $config = $this->configFactory->get('recogito_integration.settings');
     $vocabulary = $config->get('recogito_integration.vocabulary_name');
     if (!$vocabulary) {
