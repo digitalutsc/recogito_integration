@@ -101,7 +101,9 @@ class RecogitoIntegrationController extends ControllerBase {
     }
     $access = $annotatables[$node->getType()]['enabled'] ?? FALSE;
     $access = $access && $this->currentUser->hasPermission('recogito create annotations') && $this->currentUser->isAuthenticated();
-    return AccessResult::allowedIf($access)->addCacheableDependency($config);
+    // The page shows the node in full, so the user must be able to view it.
+    return AccessResult::allowedIf($access)->addCacheableDependency($config)
+      ->andIf($node->access('view', $account, TRUE));
   }
 
 }
