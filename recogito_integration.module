@@ -209,21 +209,11 @@ function recogito_integration_form_alter(array &$form, FormStateInterface $form_
           $msg = 'IMPORTANT INFORMATION:\n\nThis page contains annotations. Updating this node may affect '
           . 'the positioning of existing annotations.\n\nPlease double check the existing annotations after '
           . 'updating this page.';
-          $form['actions']['submit'] = [
-            '#type' => 'submit',
-            '#value' => 'Save',
-            '#attributes' => [
-              'onclick' => 'if(!confirm("' . $msg . '")){return false;}',
-            ],
-            '#submit' => [
-              '::submitForm',
-              '::save',
-              'menu_ui_form_node_form_submit',
-            ],
-            '#access' => TRUE,
-            '#button_type' => 'primary',
-            '#weight' => 5,
-          ];
+          // Keep the form's own Save button and its submit handlers (other
+          // modules add theirs); only ask for confirmation first.
+          if (isset($form['actions']['submit'])) {
+            $form['actions']['submit']['#attributes']['onclick'] = 'if(!confirm("' . $msg . '")){return false;}';
+          }
           break;
 
         case 'delete':
