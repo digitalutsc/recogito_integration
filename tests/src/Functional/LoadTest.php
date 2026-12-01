@@ -3,6 +3,7 @@
 namespace Drupal\Tests\recogito_integration\Functional;
 
 use Drupal\Core\Url;
+use Drupal\field\Entity\FieldConfig;
 use Drupal\Tests\BrowserTestBase;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -58,6 +59,21 @@ class LoadTest extends BrowserTestBase {
   public function testLoad() {
     $this->drupalGet(Url::fromRoute('<front>'));
     $this->assertSession()->statusCodeEquals(200);
+  }
+
+  /**
+   * Tests the settings page with only this module (and what it requires).
+   *
+   * The module stores tags as taxonomy terms, so it must bring taxonomy
+   * along: the tagging fields and the settings form need it.
+   */
+  public function testSettingsPage() {
+    $this->assertTrue(\Drupal::moduleHandler()->moduleExists('taxonomy'));
+    $this->drupalGet(Url::fromRoute('recogito_settings'));
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->fieldExists('vocabulary_name');
+    $field = FieldConfig::loadByName('paragraph', 'annotation_textualbody', 'field_annotation_tag_reference');
+    $this->assertNotNull($field);
   }
 
 }
