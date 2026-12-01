@@ -9,6 +9,7 @@
  * for viewing, creating, editing, and deleting annotations.
  */
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\node\NodeInterface;
 use Drupal\taxonomy\TermInterface;
@@ -28,6 +29,11 @@ function recogito_integration_page_attachments(array &$attachments) {
   }
   $createPerm = $currentUser->hasPermission('recogito create annotations');
   $config = \Drupal::config('recogito_integration.settings');
+  // Pages are cached with what is attached here, which depends on the
+  // settings.
+  CacheableMetadata::createFromRenderArray($attachments)
+    ->addCacheableDependency($config)
+    ->applyTo($attachments);
   $annotatables = $config->get('recogito_integration.annotatables') ?? [];
   $node = \Drupal::routeMatch()->getParameter('node');
   if (!isset($annotatables[$node->getType()])) {
