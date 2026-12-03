@@ -8,3 +8,64 @@ recogito_integration.settings:
         annotation_vocab_name:
           type: text
           label: 'Annotation Vocabulary Name:'
+        annotatables:
+          type: sequence
+          label: 'Annotatable content types'
+          sequence:
+            type: mapping
+            label: 'Content type'
+            mapping:
+              enabled:
+                type: boolean
+                label: 'Annotatable'
+              fields:
+                type: sequence
+                label: 'Fields to annotate'
+                sequence:
+                  type: string
+                  label: 'Field name'
+        custom_annotations:
+          type: boolean
+          label: 'Enable custom annotation on HTML elements'
+        custom_annotations_elements:
+          type: string
+          label: 'HTML elements to attach the Recogito JS library to'
+        background_color:
+          type: string
+          label: 'Annotation Background Color'
+        background_transparency:
+          type: float
+          label: 'Annotation Background Transparency'
+        text_color:
+          type: string
+          label: 'Annotation Text Color'
+        underline_color:
+          type: string
+          label: 'Annotation Underline Color'
+        underline_stroke:
+          type: float
+          label: 'Annotation Underline Stroke Size (px)'
+        underline_style:
+          type: string
+          label: 'Annotation Underline Style'
+        vocabulary_name:
+          type: string
+          label: 'Annotation Vocabulary Name'
+        tag_text_input:
+          type: boolean
+          label: 'Enable tag text input for tags'
+        tag_selector:
+          type: boolean
+          label: 'Enable tag dropdown selection for existing tags'
+        preview_tag_selector:
+          type: boolean
+          label: 'Preview tag styling in tag selector'
+        default_tag:
+          type: sequence
+          label: 'Default tags'
+          sequence:
+            type: integer
+            label: 'Term ID'
+        create_nonexistent_tag:
+          type: boolean
+          label: 'Enable tag creation for non-existent tags'

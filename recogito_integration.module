@@ -9,6 +9,7 @@
  * for viewing, creating, editing, and deleting annotations.
  */
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\node\NodeInterface;
 use Drupal\taxonomy\TermInterface;
@@ -28,6 +29,11 @@ function recogito_integration_page_attachments(array &$attachments) {
   }
   $createPerm = $currentUser->hasPermission('recogito create annotations');
   $config = \Drupal::config('recogito_integration.settings');
+  // Pages are cached with what is attached here, which depends on the
+  // settings.
+  CacheableMetadata::createFromRenderArray($attachments)
+    ->addCacheableDependency($config)
+    ->applyTo($attachments);
   $annotatables = $config->get('recogito_integration.annotatables') ?? [];
   $node = \Drupal::routeMatch()->getParameter('node');
   if (!isset($annotatables[$node->getType()])) {
@@ -57,6 +63,7 @@ function recogito_integration_page_attachments(array &$attachments) {
     ];
     $vocab = $config->get('recogito_integration.vocabulary_name');
     $termList = [];
+    $termStyleList = [];
     if ($vocab) {
       $field_definitions = \Drupal::service('entity_field.manager')->getFieldDefinitions('taxonomy_term', $vocab);
       $style_field = '';
@@ -202,21 +209,11 @@ function recogito_integration_form_alter(array &$form, FormStateInterface $form_
           $msg = 'IMPORTANT INFORMATION:\n\nThis page contains annotations. Updating this node may affect '
           . 'the positioning of existing annotations.\n\nPlease double check the existing annotations after '
           . 'updating this page.';
-          $form['actions']['submit'] = [
-            '#type' => 'submit',
-            '#value' => 'Save',
-            '#attributes' => [
-              'onclick' => 'if(!confirm("' . $msg . '")){return false;}',
-            ],
-            '#submit' => [
-              '::submitForm',
-              '::save',
-              'menu_ui_form_node_form_submit',
-            ],
-            '#access' => TRUE,
-            '#button_type' => 'primary',
-            '#weight' => 5,
-          ];
+          // Keep the form's own Save button and its submit handlers (other
+          // modules add theirs); only ask for confirmation first.
+          if (isset($form['actions']['submit'])) {
+            $form['actions']['submit']['#attributes']['onclick'] = 'if(!confirm("' . $msg . '")){return false;}';
+          }
           break;
 
         case 'delete':

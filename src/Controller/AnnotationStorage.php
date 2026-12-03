@@ -187,6 +187,15 @@ class AnnotationStorage extends ControllerBase {
     if (!$nid || !is_numeric($nid)) {
       return new JsonResponse('Unable to retrieve annotations as no valid ID was passed.', 500);
     }
+    $node = $this->entityTypeManager->getStorage('node')->load($nid);
+    if (!$node) {
+      return new JsonResponse('Unable to retrieve annotations as the node was not found.', 404);
+    }
+    // Annotations quote the node's text: only show them to users who can see
+    // the node.
+    if (!$node->access('view', $user)) {
+      return new JsonResponse('Insufficient permissions - User cannot view this node.', 403);
+    }
     $annotations = self::getAnnotationForNode($nid);
     if (!$annotations) {
       return new JsonResponse(json_encode([]), 200);
@@ -275,6 +284,12 @@ class AnnotationStorage extends ControllerBase {
     if (!$user->hasPermission('recogito create annotations')) {
       return new JsonResponse('Insufficient permissions - User cannot create annotations.', 403);
     }
+    // A cross-site form can post a body that parses as JSON (enctype
+    // text/plain) with the user's session, but it cannot send a JSON content
+    // type without a CORS preflight.
+    if ($request->getContentTypeFormat() !== 'json') {
+      return new JsonResponse('Unable to create annotation as the request is not JSON.', 415);
+    }
     $config = $this->configFactory->get('recogito_integration.settings');
     $vocabulary = $config->get('recogito_integration.vocabulary_name');
     if (!$vocabulary) {
@@ -285,9 +300,22 @@ class AnnotationStorage extends ControllerBase {
       return new JsonResponse('Unable to create annotation due to vocabulary not found! Please select a valid vocabulary in the recogito integration settings for tagging purposes!', 500);
     }
     $body = json_decode($request->getContent(), TRUE);
-    $nid = $body['nodeId'];
+    if (!is_array($body)) {
+      return new JsonResponse('Unable to create annotation due to an invalid request body.', 400);
+    }
+    $nid = $body['nodeId'] ?? NULL;
     if (!$nid || !is_numeric($nid)) {
       return new JsonResponse('Unable to create annotation due to no valid node ID being passed.', 500);
+    }
+    $node = $this->entityTypeManager->getStorage('node')->load($nid);
+    if (!$node) {
+      return new JsonResponse('Unable to create annotation as the node was not found.', 404);
+    }
+    if (!$node->access('view', $user)) {
+      return new JsonResponse('Insufficient permissions - User cannot view this node.', 403);
+    }
+    if (!$this->isValidAnnotationData($body, TRUE)) {
+      return new JsonResponse('Unable to create annotation due to invalid annotation data.', 400);
     }
     self::createAnnotationNode($body, $nid);
     return new JsonResponse('Annotation created successfully.', 200);
@@ -315,6 +343,9 @@ class AnnotationStorage extends ControllerBase {
     $editable = $user->hasPermission('recogito edit annotations') || ($user->hasPermission('recogito edit own annotations') && $node->getOwnerId() === $user->id());
     if (!$editable) {
       return new JsonResponse('Insufficient permissions - User cannot edit this annotation.', 403);
+    }
+    if (!$this->isValidAnnotationData($body, FALSE)) {
+      return new JsonResponse('Unable to update annotation due to invalid annotation data.', 400);
     }
     self::updateAnnotationNode($body, $node);
     return new JsonResponse('Successfully updated annotation!', 200);
@@ -345,6 +376,48 @@ class AnnotationStorage extends ControllerBase {
     self::deleteTextualbody($node);
     $node->delete();
     return new JsonResponse('Successfully deleted annotation!', 200);
+  }
+
+  /**
+   * Checks that a decoded request body holds the values the storage reads.
+   *
+   * @param mixed $annotation
+   *   The decoded request body.
+   * @param bool $new
+   *   TRUE for a new annotation, which also needs its ID, target element and
+   *   target position.
+   *
+   * @return bool
+   *   TRUE if the annotation can be stored.
+   */
+  protected function isValidAnnotationData($annotation, bool $new): bool {
+    if (!is_array($annotation) || !isset($annotation['type']) || !is_string($annotation['type'])) {
+      return FALSE;
+    }
+    if (!isset($annotation['textualbodies']) || !is_array($annotation['textualbodies'])) {
+      return FALSE;
+    }
+    $required = $new ? ['id', 'target_element'] : [];
+    if ($annotation['type'] === 'Image') {
+      $required = array_merge($required, $new ? ['image_source', 'image_value'] : ['image_value']);
+    }
+    elseif ($annotation['type'] === 'Text' && $new) {
+      $required = array_merge($required, ['target_start', 'target_end', 'target_exact']);
+    }
+    foreach ($required as $key) {
+      if (!isset($annotation[$key]) || !is_scalar($annotation[$key])) {
+        return FALSE;
+      }
+    }
+    foreach ($annotation['textualbodies'] as $textualbody) {
+      if (!is_array($textualbody) || !isset($textualbody['purpose'], $textualbody['value'])) {
+        return FALSE;
+      }
+      if (!is_string($textualbody['purpose']) || !is_scalar($textualbody['value'])) {
+        return FALSE;
+      }
+    }
+    return TRUE;
   }
 
   /**
@@ -397,6 +470,7 @@ class AnnotationStorage extends ControllerBase {
    *   The paragraph reference set of the textual body node.
    */
   public function createTextualbody(array $textualbody) {
+    $textualbody += ['created' => NULL];
     if (!isset($textualbody['modified'])) {
       $textualbody['modified'] = $textualbody['created'];
     }
@@ -408,7 +482,7 @@ class AnnotationStorage extends ControllerBase {
       'field_annotation_date_created' => $textualbody['created'],
       'field_annotation_last_modified' => $textualbody['modified'],
     ];
-    if ($textualbody['creator']['id']) {
+    if ($textualbody['creator']['id'] ?? NULL) {
       $params['field_annotation_creator'] = $textualbody['creator']['id'];
     }
     $config = $this->configFactory->get('recogito_integration.settings');
@@ -553,6 +627,7 @@ class AnnotationStorage extends ControllerBase {
    *   The paragraph reference set of the textual body paragraph.
    */
   public function updateTextualbody(array $textualbody, Paragraph $paragraph) {
+    $textualbody += ['created' => NULL];
     $paragraph->set('created', time());
     $paragraph->set('field_annotation_purpose', $textualbody['purpose']);
     $paragraph->set('field_annotation_date_created', $textualbody['created']);
@@ -560,7 +635,7 @@ class AnnotationStorage extends ControllerBase {
       $textualbody['modified'] = $textualbody['created'];
     }
     $paragraph->set('field_annotation_last_modified', $textualbody['modified']);
-    $paragraph->set('field_annotation_creator', $textualbody['creator']['id']);
+    $paragraph->set('field_annotation_creator', $textualbody['creator']['id'] ?? NULL);
     $paragraph->set('field_annotation_comment', NULL);
     $paragraph->set('field_annotation_tag_reference', NULL);
     $config = $this->configFactory->get('recogito_integration.settings');

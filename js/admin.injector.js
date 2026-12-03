@@ -527,7 +527,8 @@ function attachTagSelector(tags) {
   }
   $.each(tags, function(index, value) {
     let option = $(`<label class="r6o-tag-option"></label>`);
-    let label = $(`<div selector-tag="${value['name']}">${value['name']}</div>`);
+    // Tag names are user input (annotators can create tags): set them as text.
+    let label = $('<div></div>').attr('selector-tag', value['name']).text(value['name']);
     if (value['hasStyle']) {
       label.css({
         'background-color': hexToRgbA(value['style']['background_color'], value['style']['background_transparency']),
